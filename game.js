@@ -119,12 +119,16 @@ const nebulae = [
   { x: 420, y: 100, radius: 180, color: "rgba(236, 72, 153, 0.07)" },
 ];
 
-// Collectible Stars, Obstacles & Collection Particles
+// Collectible Stars, Obstacles, Environmental Switches & Particles
 let stars = [];
 let obstacles = [];
+let switches = [];
 let particles = [];
 let obstacleTimer = 0;
 let obstacleInterval = 2.2;
+let switchTimer = 0;
+let switchInterval = 11;
+let envEffectTimer = 0; // Active environmental switch duration (seconds)
 
 function resetGame() {
   level = 1;
@@ -138,8 +142,11 @@ function resetGame() {
   hasCollected = false;
   stars = [];
   obstacles = [];
+  switches = [];
   particles = [];
   obstacleTimer = 0;
+  switchTimer = 0;
+  envEffectTimer = 0;
   player.x = canvas.width / 2 - player.width / 2;
   player.y = player.baseY;
   player.vx = 0;
@@ -155,7 +162,9 @@ function updateGuideBanner() {
     return;
   }
   guideBannerEl.classList.remove("hidden");
-  if (!hasMoved) {
+  if (envEffectTimer > 0) {
+    guideBannerEl.textContent = `Switch Active: Star Magnet & Slow-Mo (${Math.ceil(envEffectTimer)}s)`;
+  } else if (!hasMoved) {
     guideBannerEl.textContent = "Step 1: Press ← → or A / D to steer your spaceship";
   } else if (!hasCollected) {
     guideBannerEl.textContent = "Step 2: Catch the glowing falling stars!";
@@ -227,8 +236,11 @@ function nextLevel() {
   spawnInterval = Math.max(0.55, 1.4 - (level - 1) * 0.15);
   stars = [];
   obstacles = [];
+  switches = [];
   particles = [];
   obstacleTimer = 0;
+  switchTimer = 4; // Spawn first switch soon in Level 2+
+  envEffectTimer = 0;
   obstacleInterval = Math.max(1.2, 2.4 - (level - 2) * 0.25);
   player.x = canvas.width / 2 - player.width / 2;
   player.vx = 0;
@@ -277,6 +289,17 @@ function spawnStar() {
     points: isBonus ? 3 : 1,
     color: isBonus ? "#38bdf8" : "#facc15",
     glowColor: isBonus ? "rgba(56, 189, 248, 0.85)" : "rgba(250, 204, 21, 0.85)",
+  });
+}
+
+function spawnSwitch() {
+  const radius = 15;
+  switches.push({
+    x: radius + 40 + Math.random() * (canvas.width - (radius + 40) * 2),
+    y: -radius,
+    radius,
+    speed: 95,
+    pulsePhase: 0,
   });
 }
 
@@ -345,14 +368,18 @@ function update(dt) {
   if (keys.left && !keys.right) {
     const accel = player.vx > 0 ? player.reverseThrust : player.thrust;
     player.vx -= accel * dt;
-    if (!hasMoved) {
+    if (envEffectTimer > 0) {
+    guideBannerEl.textContent = `Switch Active: Star Magnet & Slow-Mo (${Math.ceil(envEffectTimer)}s)`;
+  } else if (!hasMoved) {
       hasMoved = true;
       updateGuideBanner();
     }
   } else if (keys.right && !keys.left) {
     const accel = player.vx < 0 ? player.reverseThrust : player.thrust;
     player.vx += accel * dt;
-    if (!hasMoved) {
+    if (envEffectTimer > 0) {
+    guideBannerEl.textContent = `Switch Active: Star Magnet & Slow-Mo (${Math.ceil(envEffectTimer)}s)`;
+  } else if (!hasMoved) {
       hasMoved = true;
       updateGuideBanner();
     }
@@ -390,7 +417,14 @@ function update(dt) {
     spawnInterval = Math.max(0.4, 1.1 - score * 0.01);
   }
 
-  // Update Collectible Stars & Check Collisions
+  // Environmental Switch Timer
+  if (envEffectTimer > 0) {
+    envEffectTimer = Math.max(0, envEffectTimer - dt);
+    updateGuideBanner();
+  }
+
+  // Spawn & Update Collectible Stars & Check Collisions
+  const playerCenterX = player.x + player.width / 2;
   for (let i = stars.length - 1; i >= 0; i--) {
     const star = stars[i];
     star.y += star.speed * dt;
@@ -407,6 +441,11 @@ function update(dt) {
         star.vx *= -1;
         star.x = Math.max(star.radius, Math.min(canvas.width - star.radius, star.x));
       }
+    }
+
+    // Active Environmental Switch: Star Magnet pulls stars toward spaceship
+    if (envEffectTimer > 0) {
+      star.x += (playerCenterX - star.x) * 2.1 * dt;
     }
 
     // AABB / Circle-Rect Collision with Player
@@ -451,8 +490,9 @@ function update(dt) {
 
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const obs = obstacles[i];
-      obs.y += obs.speed * dt;
-      obs.x += obs.vx * dt;
+      const slowFactor = envEffectTimer > 0 ? 0.45 : 1;
+      obs.y += obs.speed * slowFactor * dt;
+      obs.x += obs.vx * slowFactor * dt;
       obs.rotation += obs.rotationSpeed * dt;
 
       if (obs.x <= obs.radius || obs.x >= canvas.width - obs.radius) {
@@ -477,6 +517,36 @@ function update(dt) {
       if (obs.y - obs.radius > canvas.height) {
         obstacles.splice(i, 1);
       }
+    }
+  }
+
+  // Spawn & Update Environmental Switches
+  if (level >= 2) {
+    switchTimer += dt;
+    if (switchTimer >= switchInterval) {
+      switchTimer = 0;
+      spawnSwitch();
+    }
+  }
+
+  for (let i = switches.length - 1; i >= 0; i--) {
+    const sw = switches[i];
+    sw.y += sw.speed * dt;
+    sw.pulsePhase += dt * 6;
+
+    const hitX = sw.x + sw.radius > player.x && sw.x - sw.radius < player.x + player.width;
+    const hitY = sw.y + sw.radius > player.y && sw.y - sw.radius < player.y + player.height;
+
+    if (hitX && hitY) {
+      envEffectTimer = 6;
+      spawnCollectParticles(sw.x, sw.y, "#34d399");
+      switches.splice(i, 1);
+      updateGuideBanner();
+      continue;
+    }
+
+    if (sw.y - sw.radius > canvas.height) {
+      switches.splice(i, 1);
     }
   }
 
@@ -705,8 +775,42 @@ function drawObstacle(obs) {
   ctx.restore();
 }
 
+function drawSwitch(sw) {
+  const pulse = 1 + Math.sin(sw.pulsePhase) * 0.15;
+  const r = sw.radius * pulse;
+
+  ctx.save();
+  ctx.shadowColor = "rgba(52, 211, 153, 0.85)";
+  ctx.shadowBlur = 16;
+
+  // Outer emerald ring
+  ctx.strokeStyle = "#34d399";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner core
+  ctx.fillStyle = "#a7f3d0";
+  ctx.beginPath();
+  ctx.arc(sw.x, sw.y, r * 0.45, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function draw() {
   drawSpaceBackground();
+
+  // Subtle emerald energy tint when Environmental Switch is active
+  if (envEffectTimer > 0) {
+    ctx.fillStyle = "rgba(16, 185, 129, 0.08)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Draw Environmental Switches
+  for (const sw of switches) {
+    drawSwitch(sw);
+  }
 
   // Draw Collectible Stars
   for (const star of stars) {
