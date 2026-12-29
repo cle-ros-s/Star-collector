@@ -556,6 +556,7 @@ function update(dt) {
 
     if (hitX && hitY) {
       envEffectTimer = 6;
+      energy = Math.min(100, energy + 25);
       spawnCollectParticles(sw.x, sw.y, "#34d399");
       switches.splice(i, 1);
       updateGuideBanner();
