@@ -49,13 +49,52 @@ const player = {
   color: "#38bdf8",
 };
 
-// Background Starfield
-const bgStars = Array.from({ length: 70 }, () => ({
-  x: Math.random() * canvas.width,
-  y: Math.random() * canvas.height,
-  radius: Math.random() * 1.6 + 0.4,
-  speed: Math.random() * 25 + 10,
-}));
+// Background Starfield (multi-layered twinkling stars)
+const bgStars = Array.from({ length: 95 }, () => {
+  const colors = ["#f8fafc", "#bae6fd", "#fde68a", "#e9d5ff"];
+  return {
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    radius: Math.random() * 1.8 + 0.4,
+    speed: Math.random() * 28 + 8,
+    alpha: Math.random() * 0.6 + 0.35,
+    twinkleSpeed: Math.random() * 2.5 + 1,
+    phase: Math.random() * Math.PI * 2,
+    color: colors[Math.floor(Math.random() * colors.length)],
+  };
+});
+
+// Background Planets
+const planets = [
+  {
+    x: 150,
+    y: 130,
+    radius: 42,
+    colorInner: "#38bdf8",
+    colorOuter: "#1e3a8a",
+    glow: "rgba(56, 189, 248, 0.35)",
+    hasRing: true,
+    ringColor: "rgba(186, 230, 253, 0.45)",
+    speed: 4,
+  },
+  {
+    x: 650,
+    y: 220,
+    radius: 28,
+    colorInner: "#c084fc",
+    colorOuter: "#4c1d95",
+    glow: "rgba(192, 132, 252, 0.35)",
+    hasRing: false,
+    speed: 6,
+  },
+];
+
+// Nebula Clouds
+const nebulae = [
+  { x: 200, y: 180, radius: 210, color: "rgba(139, 92, 246, 0.12)" },
+  { x: 600, y: 340, radius: 240, color: "rgba(14, 165, 233, 0.1)" },
+  { x: 420, y: 100, radius: 180, color: "rgba(236, 72, 153, 0.07)" },
+];
 
 // Collectible Stars
 let stars = [];
@@ -126,12 +165,21 @@ function spawnStar() {
 }
 
 function update(dt) {
-  // Always animate background starfield
+  // Always animate background starfield and planets
   for (const bg of bgStars) {
     bg.y += bg.speed * dt;
+    bg.phase += bg.twinkleSpeed * dt;
     if (bg.y > canvas.height) {
       bg.y = 0;
       bg.x = Math.random() * canvas.width;
+    }
+  }
+
+  for (const planet of planets) {
+    planet.y += planet.speed * dt;
+    if (planet.y - planet.radius > canvas.height + 40) {
+      planet.y = -planet.radius - 40;
+      planet.x = 80 + Math.random() * (canvas.width - 160);
     }
   }
 
@@ -204,32 +252,113 @@ function drawStarShape(x, y, spikes, outerRadius, innerRadius, rotation) {
   ctx.shadowBlur = 0;
 }
 
-function draw() {
-  // Clear Canvas
-  ctx.fillStyle = "#030712";
+function drawSpaceBackground() {
+  // Deep space gradient
+  const spaceGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  spaceGrad.addColorStop(0, "#020617");
+  spaceGrad.addColorStop(0.55, "#070b1e");
+  spaceGrad.addColorStop(1, "#0b1128");
+  ctx.fillStyle = spaceGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Draw Background Starfield
-  ctx.fillStyle = "rgba(248, 250, 252, 0.65)";
+  // Soft glowing nebulae
+  for (const neb of nebulae) {
+    const grad = ctx.createRadialGradient(neb.x, neb.y, 10, neb.x, neb.y, neb.radius);
+    grad.addColorStop(0, neb.color);
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(neb.x, neb.y, neb.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Twinkling stars
   for (const bg of bgStars) {
+    const twinkle = 0.55 + 0.45 * Math.sin(bg.phase);
+    ctx.globalAlpha = bg.alpha * twinkle;
+    ctx.fillStyle = bg.color;
     ctx.beginPath();
     ctx.arc(bg.x, bg.y, bg.radius, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.globalAlpha = 1;
+
+  // Glowing planets
+  for (const planet of planets) {
+    ctx.save();
+    ctx.shadowColor = planet.glow;
+    ctx.shadowBlur = 24;
+
+    const pGrad = ctx.createRadialGradient(
+      planet.x - planet.radius * 0.3,
+      planet.y - planet.radius * 0.3,
+      planet.radius * 0.15,
+      planet.x,
+      planet.y,
+      planet.radius
+    );
+    pGrad.addColorStop(0, planet.colorInner);
+    pGrad.addColorStop(1, planet.colorOuter);
+
+    ctx.fillStyle = pGrad;
+    ctx.beginPath();
+    ctx.arc(planet.x, planet.y, planet.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    if (planet.hasRing) {
+      ctx.strokeStyle = planet.ringColor;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(planet.x, planet.y, planet.radius * 1.65, planet.radius * 0.38, -0.25, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawPlayerSpaceship() {
+  const cx = player.x + player.width / 2;
+  const cy = player.y + player.height / 2;
+
+  ctx.save();
+  // Thruster glow
+  ctx.shadowColor = "rgba(56, 189, 248, 0.75)";
+  ctx.shadowBlur = 16;
+
+  // Main ship hull
+  ctx.fillStyle = player.color;
+  ctx.beginPath();
+  ctx.roundRect(player.x, player.y + 4, player.width, player.height - 4, 10);
+  ctx.fill();
+
+  // Cockpit dome
+  ctx.fillStyle = "#e0f2fe";
+  ctx.beginPath();
+  ctx.ellipse(cx, player.y + 6, 14, 7, 0, Math.PI, 0);
+  ctx.fill();
+
+  // Engine thruster flame
+  ctx.fillStyle = "#facc15";
+  ctx.shadowColor = "rgba(250, 204, 21, 0.8)";
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.arc(cx - 16, cy + 12, 3.5, 0, Math.PI * 2);
+  ctx.arc(cx + 16, cy + 12, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  drawSpaceBackground();
 
   // Draw Collectible Stars
   for (const star of stars) {
     drawStarShape(star.x, star.y, 5, star.radius, star.radius * 0.48, star.rotation);
   }
 
-  // Draw Player Collector
-  ctx.fillStyle = player.color;
-  ctx.shadowColor = "rgba(56, 189, 248, 0.6)";
-  ctx.shadowBlur = 14;
-  ctx.beginPath();
-  ctx.roundRect(player.x, player.y, player.width, player.height, 8);
-  ctx.fill();
-  ctx.shadowBlur = 0;
+  // Draw Player Spaceship
+  drawPlayerSpaceship();
 }
 
 function gameLoop(timestamp) {
