@@ -339,9 +339,9 @@ function nextLevel() {
   lastTime = performance.now();
 }
 
-function triggerGameOver(won = false) {
+function triggerGameOver(won = false, reason = "") {
   currentState = GAME_STATE.GAME_OVER;
-  gameOverTitleEl.textContent = won ? "Mission Complete!" : "Game Over";
+  gameOverTitleEl.textContent = won ? "Mission Complete!" : (reason || "Out of Lives!");
   finalScoreEl.textContent = score;
   updateGuideBanner();
   showOverlay(gameOverScreen);
@@ -446,7 +446,11 @@ function update(dt) {
   if (timeLeft <= 0) {
     timeLeft = 0;
     updateHUD();
-    triggerGameOver(score >= targetScore);
+    if (score >= targetScore) {
+      triggerLevelComplete();
+    } else {
+      triggerGameOver(false, "Time's Up!");
+    }
     return;
   }
   timerEl.textContent = `${Math.ceil(timeLeft)}s`;
