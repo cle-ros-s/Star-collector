@@ -523,6 +523,9 @@ function update(dt) {
         spawnCollectParticles(obs.x, obs.y, "#ef4444");
         obstacles.splice(i, 1);
         lives -= 1;
+        if (level >= 2) {
+          energy = Math.max(0, energy - 20);
+        }
         updateHUD();
         if (lives <= 0) {
           triggerGameOver(false);
