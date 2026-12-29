@@ -9,6 +9,8 @@ const targetEl = document.getElementById("targetValue");
 const timerEl = document.getElementById("timerValue");
 const highScoreEl = document.getElementById("highScoreValue");
 const livesEl = document.getElementById("livesValue");
+const energyHudItemEl = document.getElementById("energyHudItem");
+const energyEl = document.getElementById("energyValue");
 const finalScoreEl = document.getElementById("finalScoreValue");
 const gameOverTitleEl = document.getElementById("gameOverTitle");
 
@@ -40,6 +42,7 @@ let targetScore = 10;
 let timeLeft = 60;
 let highScore = Number(localStorage.getItem("starCollectorHighScore")) || 0;
 let lives = 3;
+let energy = 100;
 let lastTime = 0;
 let spawnTimer = 0;
 let spawnInterval = 1.4; // Beginner-friendly Level 1 pacing
@@ -134,6 +137,7 @@ function resetGame() {
   level = 1;
   score = 0;
   lives = 3;
+  energy = 100;
   timeLeft = 60;
   targetScore = 10;
   spawnTimer = 0;
@@ -181,6 +185,12 @@ function updateHUD() {
   targetEl.textContent = targetScore;
   timerEl.textContent = `${Math.ceil(timeLeft)}s`;
   livesEl.textContent = lives;
+  if (level >= 2) {
+    energyHudItemEl.classList.remove("hidden");
+    energyEl.textContent = `${Math.ceil(energy)}%`;
+  } else {
+    energyHudItemEl.classList.add("hidden");
+  }
   if (score > highScore) {
     highScore = score;
     highScoreEl.textContent = highScore;
@@ -230,6 +240,7 @@ function nextLevel() {
   level += 1;
   score = 0;
   lives = 3;
+  energy = 100;
   timeLeft = 60;
   targetScore = 10 + (level - 1) * 5;
   spawnTimer = 0;
@@ -364,29 +375,32 @@ function update(dt) {
   }
   timerEl.textContent = `${Math.ceil(timeLeft)}s`;
 
-  // Orbital Momentum Movement (zero-G inertia + responsive counter-thrust + gentle orbital bob)
-  if (keys.left && !keys.right) {
+  // Orbital Momentum Movement (zero-G inertia + responsive counter-thrust + Level 2+ energy management)
+  const canThrust = level < 2 || energy > 0;
+  if (keys.left && !keys.right && canThrust) {
     const accel = player.vx > 0 ? player.reverseThrust : player.thrust;
     player.vx -= accel * dt;
-    if (envEffectTimer > 0) {
-    guideBannerEl.textContent = `Switch Active: Star Magnet & Slow-Mo (${Math.ceil(envEffectTimer)}s)`;
-  } else if (!hasMoved) {
+    if (level >= 2) energy = Math.max(0, energy - 22 * dt);
+    if (!hasMoved) {
       hasMoved = true;
       updateGuideBanner();
     }
-  } else if (keys.right && !keys.left) {
+  } else if (keys.right && !keys.left && canThrust) {
     const accel = player.vx < 0 ? player.reverseThrust : player.thrust;
     player.vx += accel * dt;
-    if (envEffectTimer > 0) {
-    guideBannerEl.textContent = `Switch Active: Star Magnet & Slow-Mo (${Math.ceil(envEffectTimer)}s)`;
-  } else if (!hasMoved) {
+    if (level >= 2) energy = Math.max(0, energy - 22 * dt);
+    if (!hasMoved) {
       hasMoved = true;
       updateGuideBanner();
     }
   } else {
-    // Exponential orbital drag for natural space drift
+    // Exponential orbital drag for natural space drift & energy recharge while coasting
     player.vx *= Math.exp(-player.orbitalDrag * dt);
     if (Math.abs(player.vx) < 1) player.vx = 0;
+    if (level >= 2) energy = Math.min(100, energy + 14 * dt);
+  }
+  if (level >= 2) {
+    energyEl.textContent = `${Math.ceil(energy)}%`;
   }
 
   player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
@@ -454,6 +468,9 @@ function update(dt) {
 
     if (hitX && hitY) {
       score += star.points;
+      if (level >= 2) {
+        energy = Math.min(100, energy + 15);
+      }
       if (!hasCollected) {
         hasCollected = true;
         updateGuideBanner();
