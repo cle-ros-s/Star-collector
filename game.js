@@ -460,8 +460,13 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     if (e.key === "ArrowRight") e.preventDefault();
     keys.right = true;
-  } else if (e.key === "p" || e.key === "P") {
+  } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
     togglePause();
+  } else if (e.key === "Enter" || e.key === " ") {
+    if (currentState === GAME_STATE.START || currentState === GAME_STATE.GAME_OVER) {
+      e.preventDefault();
+      startGame();
+    }
   }
 });
 
@@ -471,6 +476,12 @@ window.addEventListener("keyup", (e) => {
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = false;
   }
+});
+
+// Prevent stuck keys if window loses focus
+window.addEventListener("blur", () => {
+  keys.left = false;
+  keys.right = false;
 });
 
 startBtn.addEventListener("click", startGame);
