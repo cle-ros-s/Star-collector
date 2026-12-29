@@ -103,6 +103,27 @@ body {
   display: none;
 }
 
+.guide-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  pointer-events: none;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+  white-space: nowrap;
+}
+
+.guide-banner.hidden {
+  display: none;
+}
+
 .overlay h1 {
   font-size: 2.5rem;
   letter-spacing: 0.04em;

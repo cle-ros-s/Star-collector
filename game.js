@@ -2,6 +2,8 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 // HUD & Overlay Elements
+const levelEl = document.getElementById("levelValue");
+const guideBannerEl = document.getElementById("guideBanner");
 const scoreEl = document.getElementById("scoreValue");
 const targetEl = document.getElementById("targetValue");
 const timerEl = document.getElementById("timerValue");
@@ -27,14 +29,17 @@ const GAME_STATE = {
 };
 
 let currentState = GAME_STATE.START;
+let level = 1;
 let score = 0;
-let targetScore = 20;
+let targetScore = 10;
 let timeLeft = 60;
 let highScore = Number(localStorage.getItem("starCollectorHighScore")) || 0;
 let lives = 3;
 let lastTime = 0;
 let spawnTimer = 0;
-let spawnInterval = 1.1; // seconds
+let spawnInterval = 1.4; // Beginner-friendly Level 1 pacing
+let hasMoved = false;
+let hasCollected = false;
 
 highScoreEl.textContent = highScore;
 targetEl.textContent = targetScore;
@@ -114,11 +119,15 @@ let stars = [];
 let particles = [];
 
 function resetGame() {
+  level = 1;
   score = 0;
   lives = 3;
   timeLeft = 60;
+  targetScore = 10;
   spawnTimer = 0;
-  spawnInterval = 1.1;
+  spawnInterval = 1.4;
+  hasMoved = false;
+  hasCollected = false;
   stars = [];
   particles = [];
   player.x = canvas.width / 2 - player.width / 2;
@@ -126,10 +135,27 @@ function resetGame() {
   player.vx = 0;
   player.orbitalPhase = 0;
   player.tilt = 0;
+  updateGuideBanner();
   updateHUD();
 }
 
+function updateGuideBanner() {
+  if (currentState !== GAME_STATE.PLAYING) {
+    guideBannerEl.classList.add("hidden");
+    return;
+  }
+  guideBannerEl.classList.remove("hidden");
+  if (!hasMoved) {
+    guideBannerEl.textContent = "Step 1: Press ← → or A / D to steer your spaceship";
+  } else if (!hasCollected) {
+    guideBannerEl.textContent = "Step 2: Catch the glowing falling stars!";
+  } else {
+    guideBannerEl.textContent = `Great! Collect ${targetScore} stars before time runs out.`;
+  }
+}
+
 function updateHUD() {
+  levelEl.textContent = level;
   scoreEl.textContent = score;
   targetEl.textContent = targetScore;
   timerEl.textContent = `${Math.ceil(timeLeft)}s`;
@@ -154,6 +180,7 @@ function startGame() {
   resetGame();
   currentState = GAME_STATE.PLAYING;
   showOverlay(null);
+  updateGuideBanner();
   lastTime = performance.now();
 }
 
@@ -182,7 +209,7 @@ function spawnStar() {
     x: radius + 16 + Math.random() * (canvas.width - (radius + 16) * 2),
     y: -radius,
     radius,
-    speed: (isBonus ? 175 : 140) + Math.min(score * 3, 220),
+    speed: (isBonus ? 135 : 105) + Math.min(score * 3, 140),
     rotation: Math.random() * Math.PI * 2,
     rotationSpeed: (Math.random() - 0.5) * 4,
     pulsePhase: Math.random() * Math.PI * 2,
@@ -244,9 +271,17 @@ function update(dt) {
   if (keys.left && !keys.right) {
     const accel = player.vx > 0 ? player.reverseThrust : player.thrust;
     player.vx -= accel * dt;
+    if (!hasMoved) {
+      hasMoved = true;
+      updateGuideBanner();
+    }
   } else if (keys.right && !keys.left) {
     const accel = player.vx < 0 ? player.reverseThrust : player.thrust;
     player.vx += accel * dt;
+    if (!hasMoved) {
+      hasMoved = true;
+      updateGuideBanner();
+    }
   } else {
     // Exponential orbital drag for natural space drift
     player.vx *= Math.exp(-player.orbitalDrag * dt);
@@ -294,6 +329,10 @@ function update(dt) {
 
     if (hitX && hitY) {
       score += star.points;
+      if (!hasCollected) {
+        hasCollected = true;
+        updateGuideBanner();
+      }
       spawnCollectParticles(star.x, star.y, star.color);
       stars.splice(i, 1);
       updateHUD();

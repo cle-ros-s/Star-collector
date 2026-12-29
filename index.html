@@ -10,6 +10,10 @@
   <div class="game-wrapper">
     <header class="hud">
       <div class="hud-item">
+        <span class="hud-label">Level</span>
+        <span id="levelValue" class="hud-value">1</span>
+      </div>
+      <div class="hud-item">
         <span class="hud-label">Score</span>
         <span id="scoreValue" class="hud-value">0</span>
       </div>
@@ -34,11 +38,14 @@
     <main class="canvas-container">
       <canvas id="gameCanvas" width="800" height="540"></canvas>
 
+      <!-- Beginner Guide Banner -->
+      <div id="guideBanner" class="guide-banner hidden"></div>
+
       <!-- Start Screen Overlay -->
       <section id="startScreen" class="overlay">
         <h1>Star Collector</h1>
-        <p class="subtitle">Move with <strong>Arrow Keys</strong> or <strong>A / D</strong> to catch falling stars.</p>
-        <button id="startBtn" class="btn">Start Game</button>
+        <p class="subtitle"><strong>Level 1: Orbit Training</strong> — Learn to steer your spaceship with <strong>&larr; / &rarr;</strong> or <strong>A / D</strong> and collect 10 glowing stars.</p>
+        <button id="startBtn" class="btn">Start Level 1</button>
       </section>
 
       <!-- Pause Screen Overlay -->
