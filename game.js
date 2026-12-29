@@ -44,11 +44,14 @@ const player = {
   width: 72,
   height: 36,
   x: canvas.width / 2 - 36,
+  baseY: canvas.height - 58,
   y: canvas.height - 58,
   vx: 0,
-  maxSpeed: 480,
-  accel: 2400,
-  friction: 1900,
+  maxSpeed: 520,
+  thrust: 2600,
+  reverseThrust: 3600, // Extra responsiveness when counter-thrusting
+  orbitalDrag: 2.2,    // Exponential space drag for smooth zero-G glide
+  orbitalPhase: 0,
   tilt: 0,
   color: "#38bdf8",
 };
@@ -110,7 +113,9 @@ function resetGame() {
   spawnInterval = 1.1;
   stars = [];
   player.x = canvas.width / 2 - player.width / 2;
+  player.y = player.baseY;
   player.vx = 0;
+  player.orbitalPhase = 0;
   player.tilt = 0;
   updateHUD();
 }
@@ -191,24 +196,27 @@ function update(dt) {
 
   if (currentState !== GAME_STATE.PLAYING) return;
 
-  // Smooth Player Movement (acceleration + friction + banking tilt)
+  // Orbital Momentum Movement (zero-G inertia + responsive counter-thrust + gentle orbital bob)
   if (keys.left && !keys.right) {
-    player.vx -= player.accel * dt;
+    const accel = player.vx > 0 ? player.reverseThrust : player.thrust;
+    player.vx -= accel * dt;
   } else if (keys.right && !keys.left) {
-    player.vx += player.accel * dt;
+    const accel = player.vx < 0 ? player.reverseThrust : player.thrust;
+    player.vx += accel * dt;
   } else {
-    // Apply friction when no direction is held
-    if (player.vx > 0) {
-      player.vx = Math.max(0, player.vx - player.friction * dt);
-    } else if (player.vx < 0) {
-      player.vx = Math.min(0, player.vx + player.friction * dt);
-    }
+    // Exponential orbital drag for natural space drift
+    player.vx *= Math.exp(-player.orbitalDrag * dt);
+    if (Math.abs(player.vx) < 1) player.vx = 0;
   }
 
   player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
   player.x += player.vx * dt;
 
-  // Clamp to canvas bounds and stop velocity at edges
+  // Gentle vertical orbital float
+  player.orbitalPhase += dt * 2.4;
+  player.y = player.baseY + Math.sin(player.orbitalPhase) * 4;
+
+  // Clamp to canvas bounds
   if (player.x <= 0) {
     player.x = 0;
     player.vx = 0;
@@ -217,9 +225,9 @@ function update(dt) {
     player.vx = 0;
   }
 
-  // Subtle banking tilt based on horizontal velocity
-  const targetTilt = (player.vx / player.maxSpeed) * 0.14;
-  player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 12);
+  // Smooth banking tilt based on horizontal velocity
+  const targetTilt = (player.vx / player.maxSpeed) * 0.16;
+  player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 14);
 
   // Spawn Collectible Stars
   spawnTimer += dt;
