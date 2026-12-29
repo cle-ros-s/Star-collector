@@ -103,8 +103,9 @@ const nebulae = [
   { x: 420, y: 100, radius: 180, color: "rgba(236, 72, 153, 0.07)" },
 ];
 
-// Collectible Stars
+// Collectible Stars & Collection Particles
 let stars = [];
+let particles = [];
 
 function resetGame() {
   score = 0;
@@ -112,6 +113,7 @@ function resetGame() {
   spawnTimer = 0;
   spawnInterval = 1.1;
   stars = [];
+  particles = [];
   player.x = canvas.width / 2 - player.width / 2;
   player.y = player.baseY;
   player.vx = 0;
@@ -164,15 +166,37 @@ function triggerGameOver() {
 }
 
 function spawnStar() {
-  const radius = 12;
+  const isBonus = Math.random() < 0.2;
+  const radius = isBonus ? 14 : 12;
   stars.push({
-    x: radius + Math.random() * (canvas.width - radius * 2),
+    x: radius + 16 + Math.random() * (canvas.width - (radius + 16) * 2),
     y: -radius,
     radius,
-    speed: 140 + Math.min(score * 3, 220),
-    rotation: 0,
-    rotationSpeed: (Math.random() - 0.5) * 3,
+    speed: (isBonus ? 175 : 140) + Math.min(score * 3, 220),
+    rotation: Math.random() * Math.PI * 2,
+    rotationSpeed: (Math.random() - 0.5) * 4,
+    pulsePhase: Math.random() * Math.PI * 2,
+    points: isBonus ? 3 : 1,
+    color: isBonus ? "#38bdf8" : "#facc15",
+    glowColor: isBonus ? "rgba(56, 189, 248, 0.85)" : "rgba(250, 204, 21, 0.85)",
   });
+}
+
+function spawnCollectParticles(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+    const speed = 70 + Math.random() * 110;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: Math.random() * 2.5 + 1.5,
+      alpha: 1,
+      decay: 2.2 + Math.random() * 1.2,
+      color,
+    });
+  }
 }
 
 function update(dt) {
@@ -242,13 +266,15 @@ function update(dt) {
     const star = stars[i];
     star.y += star.speed * dt;
     star.rotation += star.rotationSpeed * dt;
+    star.pulsePhase += dt * 5;
 
     // AABB / Circle-Rect Collision with Player
     const hitX = star.x + star.radius > player.x && star.x - star.radius < player.x + player.width;
     const hitY = star.y + star.radius > player.y && star.y - star.radius < player.y + player.height;
 
     if (hitX && hitY) {
-      score += 1;
+      score += star.points;
+      spawnCollectParticles(star.x, star.y, star.color);
       stars.splice(i, 1);
       updateHUD();
       continue;
@@ -265,26 +291,60 @@ function update(dt) {
       }
     }
   }
+
+  // Update Collection Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.alpha -= p.decay * dt;
+    if (p.alpha <= 0) {
+      particles.splice(i, 1);
+    }
+  }
 }
 
-function drawStarShape(x, y, spikes, outerRadius, innerRadius, rotation) {
-  let rot = (Math.PI / 2) * 3 + rotation;
+function drawStarShape(star) {
+  const pulse = 1 + Math.sin(star.pulsePhase) * 0.14;
+  const outerRadius = star.radius * pulse;
+  const innerRadius = outerRadius * 0.46;
+  const spikes = 5;
+
+  ctx.save();
+  // Soft outer aura
+  const auraGrad = ctx.createRadialGradient(star.x, star.y, 2, star.x, star.y, outerRadius * 1.9);
+  auraGrad.addColorStop(0, star.glowColor);
+  auraGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = auraGrad;
+  ctx.beginPath();
+  ctx.arc(star.x, star.y, outerRadius * 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rotating 5-point star
+  let rot = (Math.PI / 2) * 3 + star.rotation;
   const step = Math.PI / spikes;
 
   ctx.beginPath();
-  ctx.moveTo(x + Math.cos(rot) * outerRadius, y + Math.sin(rot) * outerRadius);
+  ctx.moveTo(star.x + Math.cos(rot) * outerRadius, star.y + Math.sin(rot) * outerRadius);
   for (let i = 0; i < spikes; i++) {
     rot += step;
-    ctx.lineTo(x + Math.cos(rot) * innerRadius, y + Math.sin(rot) * innerRadius);
+    ctx.lineTo(star.x + Math.cos(rot) * innerRadius, star.y + Math.sin(rot) * innerRadius);
     rot += step;
-    ctx.lineTo(x + Math.cos(rot) * outerRadius, y + Math.sin(rot) * outerRadius);
+    ctx.lineTo(star.x + Math.cos(rot) * outerRadius, star.y + Math.sin(rot) * outerRadius);
   }
   ctx.closePath();
-  ctx.fillStyle = "#facc15";
-  ctx.shadowColor = "rgba(250, 204, 21, 0.7)";
-  ctx.shadowBlur = 12;
+  ctx.fillStyle = star.color;
+  ctx.shadowColor = star.glowColor;
+  ctx.shadowBlur = 16;
   ctx.fill();
+
+  // Bright white core
   ctx.shadowBlur = 0;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(star.x, star.y, outerRadius * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawSpaceBackground() {
@@ -435,7 +495,20 @@ function draw() {
 
   // Draw Collectible Stars
   for (const star of stars) {
-    drawStarShape(star.x, star.y, 5, star.radius, star.radius * 0.48, star.rotation);
+    drawStarShape(star);
+  }
+
+  // Draw Collection Particles
+  for (const p of particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.alpha);
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   // Draw Player Spaceship
