@@ -457,6 +457,18 @@ function update(dt) {
     const accel = player.vx > 0 ? player.reverseThrust : player.thrust;
     player.vx -= accel * dt;
     if (level >= 2) energy = Math.max(0, energy - 22 * dt);
+    if (Math.random() < 0.45) {
+      particles.push({
+        x: player.x + player.width - 8,
+        y: player.y + player.height - 6,
+        vx: 40 + Math.random() * 40,
+        vy: 15 + Math.random() * 20,
+        radius: 2,
+        alpha: 0.75,
+        decay: 3.2,
+        color: "#38bdf8",
+      });
+    }
     if (!hasMoved) {
       hasMoved = true;
       updateGuideBanner();
@@ -465,6 +477,18 @@ function update(dt) {
     const accel = player.vx < 0 ? player.reverseThrust : player.thrust;
     player.vx += accel * dt;
     if (level >= 2) energy = Math.max(0, energy - 22 * dt);
+    if (Math.random() < 0.45) {
+      particles.push({
+        x: player.x + 8,
+        y: player.y + player.height - 6,
+        vx: -(40 + Math.random() * 40),
+        vy: 15 + Math.random() * 20,
+        radius: 2,
+        alpha: 0.75,
+        decay: 3.2,
+        color: "#38bdf8",
+      });
+    }
     if (!hasMoved) {
       hasMoved = true;
       updateGuideBanner();

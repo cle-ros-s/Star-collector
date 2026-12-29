@@ -97,10 +97,14 @@ body {
   backdrop-filter: blur(4px);
   text-align: center;
   padding: 24px;
+  opacity: 1;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
 .overlay.hidden {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .guide-banner {
