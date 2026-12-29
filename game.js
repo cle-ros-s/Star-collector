@@ -42,10 +42,14 @@ const keys = {
 // Player Object
 const player = {
   width: 72,
-  height: 22,
+  height: 36,
   x: canvas.width / 2 - 36,
-  y: canvas.height - 48,
-  speed: 420,
+  y: canvas.height - 58,
+  vx: 0,
+  maxSpeed: 480,
+  accel: 2400,
+  friction: 1900,
+  tilt: 0,
   color: "#38bdf8",
 };
 
@@ -106,6 +110,8 @@ function resetGame() {
   spawnInterval = 1.1;
   stars = [];
   player.x = canvas.width / 2 - player.width / 2;
+  player.vx = 0;
+  player.tilt = 0;
   updateHUD();
 }
 
@@ -185,14 +191,35 @@ function update(dt) {
 
   if (currentState !== GAME_STATE.PLAYING) return;
 
-  // Player Movement
-  if (keys.left) {
-    player.x -= player.speed * dt;
+  // Smooth Player Movement (acceleration + friction + banking tilt)
+  if (keys.left && !keys.right) {
+    player.vx -= player.accel * dt;
+  } else if (keys.right && !keys.left) {
+    player.vx += player.accel * dt;
+  } else {
+    // Apply friction when no direction is held
+    if (player.vx > 0) {
+      player.vx = Math.max(0, player.vx - player.friction * dt);
+    } else if (player.vx < 0) {
+      player.vx = Math.min(0, player.vx + player.friction * dt);
+    }
   }
-  if (keys.right) {
-    player.x += player.speed * dt;
+
+  player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
+  player.x += player.vx * dt;
+
+  // Clamp to canvas bounds and stop velocity at edges
+  if (player.x <= 0) {
+    player.x = 0;
+    player.vx = 0;
+  } else if (player.x >= canvas.width - player.width) {
+    player.x = canvas.width - player.width;
+    player.vx = 0;
   }
-  player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+
+  // Subtle banking tilt based on horizontal velocity
+  const targetTilt = (player.vx / player.maxSpeed) * 0.14;
+  player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 12);
 
   // Spawn Collectible Stars
   spawnTimer += dt;
@@ -320,32 +347,78 @@ function drawSpaceBackground() {
 function drawPlayerSpaceship() {
   const cx = player.x + player.width / 2;
   const cy = player.y + player.height / 2;
+  const flameFlicker = 6 + Math.random() * 5 + (Math.abs(player.vx) / player.maxSpeed) * 5;
 
   ctx.save();
-  // Thruster glow
-  ctx.shadowColor = "rgba(56, 189, 248, 0.75)";
-  ctx.shadowBlur = 16;
+  ctx.translate(cx, cy);
+  ctx.rotate(player.tilt);
 
-  // Main ship hull
-  ctx.fillStyle = player.color;
+  // Dual thruster flames
+  ctx.shadowColor = "rgba(250, 204, 21, 0.9)";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#f97316";
   ctx.beginPath();
-  ctx.roundRect(player.x, player.y + 4, player.width, player.height - 4, 10);
+  ctx.moveTo(-16, 10);
+  ctx.lineTo(-10, 10);
+  ctx.lineTo(-13, 10 + flameFlicker);
+  ctx.closePath();
   ctx.fill();
 
-  // Cockpit dome
-  ctx.fillStyle = "#e0f2fe";
   ctx.beginPath();
-  ctx.ellipse(cx, player.y + 6, 14, 7, 0, Math.PI, 0);
+  ctx.moveTo(10, 10);
+  ctx.lineTo(16, 10);
+  ctx.lineTo(13, 10 + flameFlicker);
+  ctx.closePath();
   ctx.fill();
 
-  // Engine thruster flame
+  // Inner bright flame core
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.arc(-13, 11, 2.2, 0, Math.PI * 2);
+  ctx.arc(13, 11, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Swept wings
+  ctx.shadowColor = "rgba(56, 189, 248, 0.65)";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = "#0284c7";
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(34, 10);
+  ctx.lineTo(18, 12);
+  ctx.lineTo(-18, 12);
+  ctx.lineTo(-34, 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Main central fuselage
+  const hullGrad = ctx.createLinearGradient(0, -18, 0, 12);
+  hullGrad.addColorStop(0, "#e0f2fe");
+  hullGrad.addColorStop(0.45, "#38bdf8");
+  hullGrad.addColorStop(1, "#0369a1");
+  ctx.fillStyle = hullGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -18);
+  ctx.lineTo(14, 10);
+  ctx.lineTo(-14, 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glowing cockpit canopy
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = "#bae6fd";
+  ctx.beginPath();
+  ctx.ellipse(0, -2, 5.5, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wingtip lights
+  ctx.shadowBlur = 6;
   ctx.fillStyle = "#facc15";
-  ctx.shadowColor = "rgba(250, 204, 21, 0.8)";
-  ctx.shadowBlur = 10;
   ctx.beginPath();
-  ctx.arc(cx - 16, cy + 12, 3.5, 0, Math.PI * 2);
-  ctx.arc(cx + 16, cy + 12, 3.5, 0, Math.PI * 2);
+  ctx.arc(-32, 9, 2, 0, Math.PI * 2);
+  ctx.arc(32, 9, 2, 0, Math.PI * 2);
   ctx.fill();
+
   ctx.restore();
 }
 
@@ -374,8 +447,10 @@ function gameLoop(timestamp) {
 // Event Listeners
 window.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+    if (e.key === "ArrowLeft") e.preventDefault();
     keys.left = true;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+    if (e.key === "ArrowRight") e.preventDefault();
     keys.right = true;
   } else if (e.key === "p" || e.key === "P") {
     togglePause();
