@@ -119,9 +119,12 @@ const nebulae = [
   { x: 420, y: 100, radius: 180, color: "rgba(236, 72, 153, 0.07)" },
 ];
 
-// Collectible Stars & Collection Particles
+// Collectible Stars, Obstacles & Collection Particles
 let stars = [];
+let obstacles = [];
 let particles = [];
+let obstacleTimer = 0;
+let obstacleInterval = 2.2;
 
 function resetGame() {
   level = 1;
@@ -134,7 +137,9 @@ function resetGame() {
   hasMoved = false;
   hasCollected = false;
   stars = [];
+  obstacles = [];
   particles = [];
+  obstacleTimer = 0;
   player.x = canvas.width / 2 - player.width / 2;
   player.y = player.baseY;
   player.vx = 0;
@@ -154,6 +159,8 @@ function updateGuideBanner() {
     guideBannerEl.textContent = "Step 1: Press ← → or A / D to steer your spaceship";
   } else if (!hasCollected) {
     guideBannerEl.textContent = "Step 2: Catch the glowing falling stars!";
+  } else if (level >= 2) {
+    guideBannerEl.textContent = `Level ${level}: Watch out for asteroids & curved star orbits!`;
   } else {
     guideBannerEl.textContent = `Great! Collect ${targetScore} stars before time runs out.`;
   }
@@ -219,7 +226,10 @@ function nextLevel() {
   spawnTimer = 0;
   spawnInterval = Math.max(0.55, 1.4 - (level - 1) * 0.15);
   stars = [];
+  obstacles = [];
   particles = [];
+  obstacleTimer = 0;
+  obstacleInterval = Math.max(1.2, 2.4 - (level - 2) * 0.25);
   player.x = canvas.width / 2 - player.width / 2;
   player.vx = 0;
   player.tilt = 0;
@@ -241,17 +251,45 @@ function triggerGameOver(won = false) {
 function spawnStar() {
   const isBonus = Math.random() < 0.2;
   const radius = isBonus ? 14 : 12;
+  const startX = radius + 24 + Math.random() * (canvas.width - (radius + 24) * 2);
+
+  // Level 2+ introduces curved sine and diagonal orbital paths
+  let pathType = "straight";
+  if (level >= 2) {
+    const roll = Math.random();
+    if (roll < 0.45) pathType = "sine";
+    else if (roll < 0.75) pathType = "diagonal";
+  }
+
   stars.push({
-    x: radius + 16 + Math.random() * (canvas.width - (radius + 16) * 2),
+    x: startX,
+    baseX: startX,
     y: -radius,
     radius,
-    speed: (isBonus ? 135 : 105) + Math.min(score * 3, 140),
+    speed: (isBonus ? 135 : 105) + (level - 1) * 25 + Math.min(score * 3, 140),
+    vx: pathType === "diagonal" ? (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * 50) : 0,
+    pathType,
+    orbitPhase: Math.random() * Math.PI * 2,
+    orbitAmp: 35 + Math.random() * 35,
     rotation: Math.random() * Math.PI * 2,
     rotationSpeed: (Math.random() - 0.5) * 4,
     pulsePhase: Math.random() * Math.PI * 2,
     points: isBonus ? 3 : 1,
     color: isBonus ? "#38bdf8" : "#facc15",
     glowColor: isBonus ? "rgba(56, 189, 248, 0.85)" : "rgba(250, 204, 21, 0.85)",
+  });
+}
+
+function spawnObstacle() {
+  const radius = 16 + Math.random() * 10;
+  obstacles.push({
+    x: radius + 16 + Math.random() * (canvas.width - (radius + 16) * 2),
+    y: -radius,
+    radius,
+    speed: 140 + (level - 2) * 25 + Math.random() * 60,
+    vx: (Math.random() - 0.5) * 55,
+    rotation: Math.random() * Math.PI * 2,
+    rotationSpeed: (Math.random() - 0.5) * 3,
   });
 }
 
@@ -359,6 +397,18 @@ function update(dt) {
     star.rotation += star.rotationSpeed * dt;
     star.pulsePhase += dt * 5;
 
+    if (star.pathType === "sine") {
+      star.orbitPhase += dt * 3.2;
+      star.x = star.baseX + Math.sin(star.orbitPhase) * star.orbitAmp;
+      star.x = Math.max(star.radius, Math.min(canvas.width - star.radius, star.x));
+    } else if (star.pathType === "diagonal") {
+      star.x += star.vx * dt;
+      if (star.x <= star.radius || star.x >= canvas.width - star.radius) {
+        star.vx *= -1;
+        star.x = Math.max(star.radius, Math.min(canvas.width - star.radius, star.x));
+      }
+    }
+
     // AABB / Circle-Rect Collision with Player
     const hitX = star.x + star.radius > player.x && star.x - star.radius < player.x + player.width;
     const hitY = star.y + star.radius > player.y && star.y - star.radius < player.y + player.height;
@@ -387,6 +437,45 @@ function update(dt) {
       if (lives <= 0) {
         triggerGameOver();
         return;
+      }
+    }
+  }
+
+  // Spawn & Update Obstacles (Asteroids) in Level 2+
+  if (level >= 2) {
+    obstacleTimer += dt;
+    if (obstacleTimer >= obstacleInterval) {
+      obstacleTimer = 0;
+      spawnObstacle();
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const obs = obstacles[i];
+      obs.y += obs.speed * dt;
+      obs.x += obs.vx * dt;
+      obs.rotation += obs.rotationSpeed * dt;
+
+      if (obs.x <= obs.radius || obs.x >= canvas.width - obs.radius) {
+        obs.vx *= -1;
+      }
+
+      const hitX = obs.x + obs.radius * 0.8 > player.x && obs.x - obs.radius * 0.8 < player.x + player.width;
+      const hitY = obs.y + obs.radius * 0.8 > player.y && obs.y - obs.radius * 0.8 < player.y + player.height;
+
+      if (hitX && hitY) {
+        spawnCollectParticles(obs.x, obs.y, "#ef4444");
+        obstacles.splice(i, 1);
+        lives -= 1;
+        updateHUD();
+        if (lives <= 0) {
+          triggerGameOver(false);
+          return;
+        }
+        continue;
+      }
+
+      if (obs.y - obs.radius > canvas.height) {
+        obstacles.splice(i, 1);
       }
     }
   }
@@ -589,12 +678,44 @@ function drawPlayerSpaceship() {
   ctx.restore();
 }
 
+function drawObstacle(obs) {
+  ctx.save();
+  ctx.translate(obs.x, obs.y);
+  ctx.rotate(obs.rotation);
+
+  ctx.shadowColor = "rgba(239, 68, 68, 0.55)";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#64748b";
+  ctx.strokeStyle = "#f87171";
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  const sides = 7;
+  for (let i = 0; i < sides; i++) {
+    const angle = (Math.PI * 2 * i) / sides;
+    const r = obs.radius * (i % 2 === 0 ? 1 : 0.78);
+    const px = Math.cos(angle) * r;
+    const py = Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 function draw() {
   drawSpaceBackground();
 
   // Draw Collectible Stars
   for (const star of stars) {
     drawStarShape(star);
+  }
+
+  // Draw Obstacles (Asteroids)
+  for (const obs of obstacles) {
+    drawObstacle(obs);
   }
 
   // Draw Collection Particles
