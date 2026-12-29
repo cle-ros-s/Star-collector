@@ -21,6 +21,7 @@ const gameOverScreen = document.getElementById("gameOverScreen");
 
 const startBtn = document.getElementById("startBtn");
 const resumeBtn = document.getElementById("resumeBtn");
+const pauseRestartBtn = document.getElementById("pauseRestartBtn");
 const continueBtn = document.getElementById("continueBtn");
 const restartBtn = document.getElementById("restartBtn");
 const musicToggleBtn = document.getElementById("musicToggleBtn");
@@ -280,6 +281,34 @@ function showOverlay(overlay) {
   if (overlay) {
     overlay.classList.remove("hidden");
   }
+}
+
+function restartCurrentLevel() {
+  score = 0;
+  lives = 3;
+  energy = 100;
+  timeLeft = 60;
+  targetScore = 10 + (level - 1) * 5;
+  spawnTimer = 0;
+  spawnInterval = Math.max(0.55, 1.4 - (level - 1) * 0.15);
+  stars = [];
+  obstacles = [];
+  switches = [];
+  particles = [];
+  obstacleTimer = 0;
+  switchTimer = level >= 2 ? 4 : 0;
+  envEffectTimer = 0;
+  player.x = canvas.width / 2 - player.width / 2;
+  player.y = player.baseY;
+  player.vx = 0;
+  player.orbitalPhase = 0;
+  player.tilt = 0;
+  currentState = GAME_STATE.PLAYING;
+  showOverlay(null);
+  updateGuideBanner();
+  updateHUD();
+  startSpaceMusic();
+  lastTime = performance.now();
 }
 
 function startGame() {
@@ -1011,8 +1040,9 @@ window.addEventListener("blur", () => {
 
 startBtn.addEventListener("click", startGame);
 resumeBtn.addEventListener("click", togglePause);
+pauseRestartBtn.addEventListener("click", restartCurrentLevel);
 continueBtn.addEventListener("click", nextLevel);
-restartBtn.addEventListener("click", startGame);
+restartBtn.addEventListener("click", restartCurrentLevel);
 musicToggleBtn.addEventListener("click", toggleMusic);
 
 // Start render loop
