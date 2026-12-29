@@ -41,7 +41,7 @@ let currentState = GAME_STATE.START;
 let level = 1;
 let score = 0;
 let targetScore = 10;
-let timeLeft = 60;
+let timeLeft = 120;
 let highScore = Number(localStorage.getItem("starCollectorHighScore")) || 0;
 let lives = 3;
 let energy = 100;
@@ -216,7 +216,7 @@ function resetGame() {
   score = 0;
   lives = 3;
   energy = 100;
-  timeLeft = 60;
+  timeLeft = 120;
   targetScore = 10;
   spawnTimer = 0;
   spawnInterval = 1.4;
@@ -291,7 +291,7 @@ function restartCurrentLevel() {
   score = 0;
   lives = 3;
   energy = 100;
-  timeLeft = 60;
+  timeLeft = 120;
   targetScore = 10 + (level - 1) * 5;
   spawnTimer = 0;
   spawnInterval = Math.max(0.55, 1.4 - (level - 1) * 0.15);
@@ -351,7 +351,7 @@ function nextLevel() {
   score = 0;
   lives = 3;
   energy = 100;
-  timeLeft = 60;
+  timeLeft = 120;
   targetScore = 10 + (level - 1) * 5;
   spawnTimer = 0;
   spawnInterval = Math.max(0.55, 1.4 - (level - 1) * 0.15);
