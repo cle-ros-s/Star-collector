@@ -14,17 +14,22 @@ const gameOverTitleEl = document.getElementById("gameOverTitle");
 
 const startScreen = document.getElementById("startScreen");
 const pauseScreen = document.getElementById("pauseScreen");
+const victoryScreen = document.getElementById("victoryScreen");
 const gameOverScreen = document.getElementById("gameOverScreen");
 
 const startBtn = document.getElementById("startBtn");
 const resumeBtn = document.getElementById("resumeBtn");
+const continueBtn = document.getElementById("continueBtn");
 const restartBtn = document.getElementById("restartBtn");
+const victoryTitleEl = document.getElementById("victoryTitle");
+const victoryMessageEl = document.getElementById("victoryMessage");
 
 // Game States
 const GAME_STATE = {
   START: "START",
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
+  LEVEL_COMPLETE: "LEVEL_COMPLETE",
   GAME_OVER: "GAME_OVER",
 };
 
@@ -170,6 +175,7 @@ function updateHUD() {
 function showOverlay(overlay) {
   startScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
+  victoryScreen.classList.add("hidden");
   gameOverScreen.classList.add("hidden");
   if (overlay) {
     overlay.classList.remove("hidden");
@@ -195,10 +201,40 @@ function togglePause() {
   }
 }
 
+function triggerLevelComplete() {
+  currentState = GAME_STATE.LEVEL_COMPLETE;
+  victoryTitleEl.textContent = `Level ${level} Complete!`;
+  victoryMessageEl.textContent = `You collected ${score} stars! Ready for Level ${level + 1}?`;
+  continueBtn.textContent = `Continue to Level ${level + 1}`;
+  updateGuideBanner();
+  showOverlay(victoryScreen);
+}
+
+function nextLevel() {
+  level += 1;
+  score = 0;
+  lives = 3;
+  timeLeft = 60;
+  targetScore = 10 + (level - 1) * 5;
+  spawnTimer = 0;
+  spawnInterval = Math.max(0.55, 1.4 - (level - 1) * 0.15);
+  stars = [];
+  particles = [];
+  player.x = canvas.width / 2 - player.width / 2;
+  player.vx = 0;
+  player.tilt = 0;
+  currentState = GAME_STATE.PLAYING;
+  showOverlay(null);
+  updateGuideBanner();
+  updateHUD();
+  lastTime = performance.now();
+}
+
 function triggerGameOver(won = false) {
   currentState = GAME_STATE.GAME_OVER;
   gameOverTitleEl.textContent = won ? "Mission Complete!" : "Game Over";
   finalScoreEl.textContent = score;
+  updateGuideBanner();
   showOverlay(gameOverScreen);
 }
 
@@ -337,7 +373,7 @@ function update(dt) {
       stars.splice(i, 1);
       updateHUD();
       if (score >= targetScore) {
-        triggerGameOver(true);
+        triggerLevelComplete();
         return;
       }
       continue;
@@ -622,6 +658,7 @@ window.addEventListener("blur", () => {
 
 startBtn.addEventListener("click", startGame);
 resumeBtn.addEventListener("click", togglePause);
+continueBtn.addEventListener("click", nextLevel);
 restartBtn.addEventListener("click", startGame);
 
 // Start render loop
