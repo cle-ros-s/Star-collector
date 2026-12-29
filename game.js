@@ -131,6 +131,8 @@ function toggleMusic() {
 const keys = {
   left: false,
   right: false,
+  up: false,
+  down: false,
 };
 
 // Player Object
@@ -141,6 +143,7 @@ const player = {
   baseY: canvas.height - 58,
   y: canvas.height - 58,
   vx: 0,
+  vy: 0,
   maxSpeed: 520,
   thrust: 2600,
   reverseThrust: 3600, // Extra responsiveness when counter-thrusting
@@ -229,6 +232,7 @@ function resetGame() {
   player.x = canvas.width / 2 - player.width / 2;
   player.y = player.baseY;
   player.vx = 0;
+  player.vy = 0;
   player.orbitalPhase = 0;
   player.tilt = 0;
   updateGuideBanner();
@@ -301,6 +305,7 @@ function restartCurrentLevel() {
   player.x = canvas.width / 2 - player.width / 2;
   player.y = player.baseY;
   player.vx = 0;
+  player.vy = 0;
   player.orbitalPhase = 0;
   player.tilt = 0;
   currentState = GAME_STATE.PLAYING;
@@ -538,6 +543,32 @@ function update(dt) {
 
   player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
   player.x += player.vx * dt;
+
+  // Vertical Orbital Momentum (Up / Down arrows or W / S)
+  if (keys.up && !keys.down && canThrust) {
+    const accel = player.vy > 0 ? player.reverseThrust : player.thrust;
+    player.vy -= accel * dt;
+    if (level >= 2) energy = Math.max(0, energy - 22 * dt);
+    if (!hasMoved) {
+      hasMoved = true;
+      updateGuideBanner();
+    }
+  } else if (keys.down && !keys.up && canThrust) {
+    const accel = player.vy < 0 ? player.reverseThrust : player.thrust;
+    player.vy += accel * dt;
+    if (level >= 2) energy = Math.max(0, energy - 22 * dt);
+    if (!hasMoved) {
+      hasMoved = true;
+      updateGuideBanner();
+    }
+  } else {
+    player.vy *= Math.exp(-player.orbitalDrag * dt);
+    if (Math.abs(player.vy) < 1) player.vy = 0;
+  }
+
+  player.vy = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vy));
+  player.baseY += player.vy * dt;
+  player.baseY = Math.max(48, Math.min(canvas.height - player.height - 10, player.baseY));
 
   // Gentle vertical orbital float
   player.orbitalPhase += dt * 2.4;
@@ -1014,6 +1045,12 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     if (e.key === "ArrowRight") e.preventDefault();
     keys.right = true;
+  } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+    if (e.key === "ArrowUp") e.preventDefault();
+    keys.up = true;
+  } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+    if (e.key === "ArrowDown") e.preventDefault();
+    keys.down = true;
   } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
     togglePause();
   } else if (e.key === "Enter" || e.key === " ") {
@@ -1035,6 +1072,10 @@ window.addEventListener("keyup", (e) => {
     keys.left = false;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = false;
+  } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+    keys.up = false;
+  } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+    keys.down = false;
   }
 });
 
@@ -1042,6 +1083,8 @@ window.addEventListener("keyup", (e) => {
 window.addEventListener("blur", () => {
   keys.left = false;
   keys.right = false;
+  keys.up = false;
+  keys.down = false;
 });
 
 startBtn.addEventListener("click", startGame);
