@@ -1017,9 +1017,15 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
     togglePause();
   } else if (e.key === "Enter" || e.key === " ") {
-    if (currentState === GAME_STATE.START || currentState === GAME_STATE.GAME_OVER) {
+    if (currentState === GAME_STATE.START) {
       e.preventDefault();
       startGame();
+    } else if (currentState === GAME_STATE.GAME_OVER) {
+      e.preventDefault();
+      restartCurrentLevel();
+    } else if (currentState === GAME_STATE.LEVEL_COMPLETE) {
+      e.preventDefault();
+      nextLevel();
     }
   }
 });
