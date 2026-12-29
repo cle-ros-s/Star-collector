@@ -168,7 +168,24 @@ body {
 .controls-hint {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: 0.85rem;
   color: var(--text-muted);
   padding: 0 6px;
+}
+
+.music-btn {
+  background: rgba(15, 23, 42, 0.9);
+  color: var(--border-glow);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.music-btn:hover {
+  background: rgba(56, 189, 248, 0.18);
 }

@@ -23,6 +23,7 @@ const startBtn = document.getElementById("startBtn");
 const resumeBtn = document.getElementById("resumeBtn");
 const continueBtn = document.getElementById("continueBtn");
 const restartBtn = document.getElementById("restartBtn");
+const musicToggleBtn = document.getElementById("musicToggleBtn");
 const victoryTitleEl = document.getElementById("victoryTitle");
 const victoryMessageEl = document.getElementById("victoryMessage");
 
@@ -52,6 +53,79 @@ let hasCollected = false;
 highScoreEl.textContent = highScore;
 targetEl.textContent = targetScore;
 
+// Web Audio API: Space Music & Sound Effects
+let audioCtx = null;
+let musicEnabled = true;
+let musicInterval = null;
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, duration, type = "sine", volume = 0.12, slideTo = null) {
+  if (!audioCtx || !musicEnabled) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  if (slideTo) {
+    osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+  }
+  gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function playSfx(event) {
+  initAudio();
+  if (!audioCtx || !musicEnabled) return;
+  if (event === "collect") {
+    playTone(587.33, 0.12, "sine", 0.14, 880);
+  } else if (event === "switch") {
+    playTone(330, 0.25, "triangle", 0.14, 660);
+  } else if (event === "hit") {
+    playTone(140, 0.22, "sawtooth", 0.16, 45);
+  } else if (event === "victory") {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      setTimeout(() => playTone(n, 0.22, "triangle", 0.13), idx * 90);
+    });
+  }
+}
+
+function startSpaceMusic() {
+  initAudio();
+  if (musicInterval || !musicEnabled) return;
+  const spaceNotes = [130.81, 164.81, 196.0, 246.94, 196.0, 164.81];
+  let step = 0;
+  musicInterval = setInterval(() => {
+    if (!musicEnabled || currentState !== GAME_STATE.PLAYING) return;
+    playTone(spaceNotes[step % spaceNotes.length], 0.7, "sine", 0.045);
+    step += 1;
+  }, 650);
+}
+
+function toggleMusic() {
+  musicEnabled = !musicEnabled;
+  musicToggleBtn.textContent = musicEnabled ? "Music: On" : "Music: Off";
+  if (musicEnabled) {
+    startSpaceMusic();
+  } else if (musicInterval) {
+    clearInterval(musicInterval);
+    musicInterval = null;
+  }
+}
 // Input State
 const keys = {
   left: false,
@@ -213,6 +287,7 @@ function startGame() {
   currentState = GAME_STATE.PLAYING;
   showOverlay(null);
   updateGuideBanner();
+  startSpaceMusic();
   lastTime = performance.now();
 }
 
@@ -229,6 +304,7 @@ function togglePause() {
 
 function triggerLevelComplete() {
   currentState = GAME_STATE.LEVEL_COMPLETE;
+  playSfx("victory");
   victoryTitleEl.textContent = `Level ${level} Complete!`;
   victoryMessageEl.textContent = `You collected ${score} stars! Ready for Level ${level + 1}?`;
   continueBtn.textContent = `Continue to Level ${level + 1}`;
@@ -475,6 +551,7 @@ function update(dt) {
         hasCollected = true;
         updateGuideBanner();
       }
+      playSfx("collect");
       spawnCollectParticles(star.x, star.y, star.color);
       stars.splice(i, 1);
       updateHUD();
@@ -520,6 +597,7 @@ function update(dt) {
       const hitY = obs.y + obs.radius * 0.8 > player.y && obs.y - obs.radius * 0.8 < player.y + player.height;
 
       if (hitX && hitY) {
+        playSfx("hit");
         spawnCollectParticles(obs.x, obs.y, "#ef4444");
         obstacles.splice(i, 1);
         lives -= 1;
@@ -560,6 +638,7 @@ function update(dt) {
     if (hitX && hitY) {
       envEffectTimer = 6;
       energy = Math.min(100, energy + 25);
+      playSfx("switch");
       spawnCollectParticles(sw.x, sw.y, "#34d399");
       switches.splice(i, 1);
       updateGuideBanner();
@@ -906,6 +985,7 @@ startBtn.addEventListener("click", startGame);
 resumeBtn.addEventListener("click", togglePause);
 continueBtn.addEventListener("click", nextLevel);
 restartBtn.addEventListener("click", startGame);
+musicToggleBtn.addEventListener("click", toggleMusic);
 
 // Start render loop
 lastTime = performance.now();
