@@ -3,9 +3,12 @@ const ctx = canvas.getContext("2d");
 
 // HUD & Overlay Elements
 const scoreEl = document.getElementById("scoreValue");
+const targetEl = document.getElementById("targetValue");
+const timerEl = document.getElementById("timerValue");
 const highScoreEl = document.getElementById("highScoreValue");
 const livesEl = document.getElementById("livesValue");
 const finalScoreEl = document.getElementById("finalScoreValue");
+const gameOverTitleEl = document.getElementById("gameOverTitle");
 
 const startScreen = document.getElementById("startScreen");
 const pauseScreen = document.getElementById("pauseScreen");
@@ -25,6 +28,8 @@ const GAME_STATE = {
 
 let currentState = GAME_STATE.START;
 let score = 0;
+let targetScore = 20;
+let timeLeft = 60;
 let highScore = Number(localStorage.getItem("starCollectorHighScore")) || 0;
 let lives = 3;
 let lastTime = 0;
@@ -32,6 +37,7 @@ let spawnTimer = 0;
 let spawnInterval = 1.1; // seconds
 
 highScoreEl.textContent = highScore;
+targetEl.textContent = targetScore;
 
 // Input State
 const keys = {
@@ -110,6 +116,7 @@ let particles = [];
 function resetGame() {
   score = 0;
   lives = 3;
+  timeLeft = 60;
   spawnTimer = 0;
   spawnInterval = 1.1;
   stars = [];
@@ -124,6 +131,8 @@ function resetGame() {
 
 function updateHUD() {
   scoreEl.textContent = score;
+  targetEl.textContent = targetScore;
+  timerEl.textContent = `${Math.ceil(timeLeft)}s`;
   livesEl.textContent = lives;
   if (score > highScore) {
     highScore = score;
@@ -159,8 +168,9 @@ function togglePause() {
   }
 }
 
-function triggerGameOver() {
+function triggerGameOver(won = false) {
   currentState = GAME_STATE.GAME_OVER;
+  gameOverTitleEl.textContent = won ? "Mission Complete!" : "Game Over";
   finalScoreEl.textContent = score;
   showOverlay(gameOverScreen);
 }
@@ -220,6 +230,16 @@ function update(dt) {
 
   if (currentState !== GAME_STATE.PLAYING) return;
 
+  // Countdown Timer
+  timeLeft -= dt;
+  if (timeLeft <= 0) {
+    timeLeft = 0;
+    updateHUD();
+    triggerGameOver(score >= targetScore);
+    return;
+  }
+  timerEl.textContent = `${Math.ceil(timeLeft)}s`;
+
   // Orbital Momentum Movement (zero-G inertia + responsive counter-thrust + gentle orbital bob)
   if (keys.left && !keys.right) {
     const accel = player.vx > 0 ? player.reverseThrust : player.thrust;
@@ -277,6 +297,10 @@ function update(dt) {
       spawnCollectParticles(star.x, star.y, star.color);
       stars.splice(i, 1);
       updateHUD();
+      if (score >= targetScore) {
+        triggerGameOver(true);
+        return;
+      }
       continue;
     }
 

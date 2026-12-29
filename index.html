@@ -14,6 +14,14 @@
         <span id="scoreValue" class="hud-value">0</span>
       </div>
       <div class="hud-item">
+        <span class="hud-label">Target</span>
+        <span id="targetValue" class="hud-value">20</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Time</span>
+        <span id="timerValue" class="hud-value">60s</span>
+      </div>
+      <div class="hud-item">
         <span class="hud-label">High Score</span>
         <span id="highScoreValue" class="hud-value">0</span>
       </div>
@@ -42,7 +50,7 @@
 
       <!-- Game Over Screen Overlay -->
       <section id="gameOverScreen" class="overlay hidden">
-        <h2>Game Over</h2>
+        <h2 id="gameOverTitle">Game Over</h2>
         <p class="subtitle">Final Score: <span id="finalScoreValue">0</span></p>
         <button id="restartBtn" class="btn">Play Again</button>
       </section>
