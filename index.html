@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Star Collector</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-wrapper">
+    <header class="hud">
+      <div class="hud-item">
+        <span class="hud-label">Score</span>
+        <span id="scoreValue" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">High Score</span>
+        <span id="highScoreValue" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Lives</span>
+        <span id="livesValue" class="hud-value">3</span>
+      </div>
+    </header>
+
+    <main class="canvas-container">
+      <canvas id="gameCanvas" width="800" height="540"></canvas>
+
+      <!-- Start Screen Overlay -->
+      <section id="startScreen" class="overlay">
+        <h1>Star Collector</h1>
+        <p class="subtitle">Move with <strong>Arrow Keys</strong> or <strong>A / D</strong> to catch falling stars.</p>
+        <button id="startBtn" class="btn">Start Game</button>
+      </section>
+
+      <!-- Pause Screen Overlay -->
+      <section id="pauseScreen" class="overlay hidden">
+        <h2>Paused</h2>
+        <p class="subtitle">Press <strong>P</strong> or click Resume to continue.</p>
+        <button id="resumeBtn" class="btn">Resume</button>
+      </section>
+
+      <!-- Game Over Screen Overlay -->
+      <section id="gameOverScreen" class="overlay hidden">
+        <h2>Game Over</h2>
+        <p class="subtitle">Final Score: <span id="finalScoreValue">0</span></p>
+        <button id="restartBtn" class="btn">Play Again</button>
+      </section>
+    </main>
+
+    <footer class="controls-hint">
+      <span>Move: &larr; &rarr; or A / D</span>
+      <span>Pause: P</span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
